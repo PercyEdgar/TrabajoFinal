@@ -1,0 +1,163 @@
+import time
+
+# --- Estructuras de datos ---
+tipos_gestion = ["Revición documento", "Tramite legal", "Redactar informe", "Revisar propuesta de proveedor", "Programar actividades diarias"]
+tiempos_estimados = [20, 40, 30, 20, 10]  # en minutos
+historial = []  # Arreglo bidimensional 
+
+# --- Funciones modulares ---
+
+def ingresar_datos():
+    """Solicita y confirma el tipo de gestión y tiempo estimado."""
+    print("=== INGRESO DE DATOS ===")
+    print("Tipos de gestión disponibles:")
+    for i in range(len(tipos_gestion)):
+        print(f"{i+1}. {tipos_gestion[i]} (Tiempo estimado: {tiempos_estimados[i]} min)")
+
+    opcion = int(input("Seleccione el número de la gestión (1-5): "))
+    if opcion < 1 or opcion > 5:
+        print("Opción inválida. Intente nuevamente.")
+        return ingresar_datos()
+
+    gestion_elegida = tipos_gestion[opcion-1]
+    tiempo_est = tiempos_estimados[opcion-1]
+    print(f"Ha seleccionado: {gestion_elegida} - Tiempo estimado: {tiempo_est} minutos")
+    confirmacion = input("¿Confirma los datos? (SI/NO): ").upper()
+    if confirmacion == "SI":
+        return gestion_elegida, tiempo_est
+    else:
+        print("Datos no confirmados. Reiniciando ingreso...")
+        return ingresar_datos()
+
+def registrar_gestion(gestion, tiempo_est):
+    """Registra la gestión en el sistema (crea un registro inicial)."""
+    registro = {
+        "gestion": gestion,
+        "tiempo_estimado": tiempo_est,
+        "tiempo_real": 0,
+        "estado": "En proceso"
+    }
+    return registro
+
+def iniciar_temporizador():
+    """Activa el temporizador después de confirmación."""
+    respuesta = input("¿Iniciar temporizador? (SI/NO): ").upper()
+    if respuesta == "SI":
+        inicio = time.time()
+        print("Temporizador iniciado.")
+        return inicio
+    else:
+        print("Operación cancelada. Reinicie el sistema.")
+        return None
+
+def validar_tiempo(tiempo_inicio, tiempo_estimado, alerta_tolerancia=2):
+    """Retorna el estado del tiempo: OPTIMO, ALERTA o EXCEDIDO."""
+    tiempo_transcurrido = time.time() - tiempo_inicio
+    tiempo_restante = tiempo_estimado * 60 - tiempo_transcurrido  # convertir a segundos
+    if tiempo_transcurrido > (tiempo_estimado * 60 + alerta_tolerancia * 60):
+        return "EXCEDIDO"
+    elif tiempo_transcurrido > (tiempo_estimado * 60):
+        return "ALERTA"
+    else:
+        return "OPTIMO"
+
+def guardar_historial(historial, registro):
+    """Agrega un registro al historial y retorna la lista actualizada."""
+    historial.append(registro)
+    return historial
+
+def mostrar_resultados(historial):
+    """Calcula y muestra los indicadores de desempeño y el historial."""
+    print("\n=== RESULTADOS FINALES ===")
+    total = len(historial)
+    if total == 0:
+        print("No hay gestiones registradas.")
+        return
+
+    suma_tiempos = 0
+    dentro_tiempo = 0
+    for reg in historial:
+        suma_tiempos += reg["tiempo_real"]
+        if reg["tiempo_real"] <= reg["tiempo_estimado"] * 60:  # comparar en segundos
+            dentro_tiempo += 1
+
+    tiempo_promedio = suma_tiempos / total
+    porcentaje_dentro = (dentro_tiempo / total) * 100
+
+    print(f"Total gestiones realizadas: {total}")
+    print(f"Tiempo promedio empleado: {tiempo_promedio:.2f} segundos ({tiempo_promedio/60:.2f} minutos)")
+    print(f"Porcentaje de gestiones dentro del tiempo estimado: {porcentaje_dentro:.2f}%")
+    print("\n--- Historial detallado ---")
+    for i, reg in enumerate(historial, 1):
+        estado = "Dentro" if reg["tiempo_real"] <= reg["tiempo_estimado"]*60 else "Fuera"
+        print(f"{i}. Gestión: {reg['gestion']} | Tiempo estimado: {reg['tiempo_estimado']} min | "
+              f"Tiempo real: {reg['tiempo_real']:.2f} seg | Estado: {estado}")
+
+# --- Programa principal ---
+
+def main():
+    # Ciclo principal que permite realizar varias gestiones
+    while True:
+        print("\n=== NUEVA GESTIÓN ===")
+        # 1. Ingreso de datos
+        gestion, tiempo_est = ingresar_datos()
+
+        # 2. Registro de datos en el sistema
+        registro = registrar_gestion(gestion, tiempo_est)
+        print("Gestión registrada en el sistema.")
+
+        # 3. Activar temporizador
+        tiempo_inicio = iniciar_temporizador()
+        if tiempo_inicio is None:
+            break  # Si no confirma, termina el proceso
+
+        # 4. Monitoreo en tiempo real
+        continuar = True
+        while continuar:
+            # 5. Evaluación de condiciones (cada segundo simulamos monitoreo)
+            estado = validar_tiempo(tiempo_inicio, tiempo_est)
+            if estado == "ALERTA" or estado == "EXCEDIDO":
+                print(f"¡ALERTA! Tiempo {estado.lower()}. El operador continúa con la gestión.")
+
+            # 6. El programa solicita si terminó la actividad
+            print("\nOpciones:")
+            print("1. Sí, finalicé la gestión")
+            print("2. No, aún no termino")
+            opcion = input("Seleccione (1 o 2): ")
+
+            # Estructura de selección múltiple (match-case)
+            match opcion:
+                case "1":
+                    # Detener temporizador y calcular tiempo real
+                    tiempo_fin = time.time()
+                    tiempo_real = tiempo_fin - tiempo_inicio
+                    registro["tiempo_real"] = tiempo_real
+                    if tiempo_real <= tiempo_est * 60:
+                        registro["estado"] = "Dentro del tiempo"
+                    else:
+                        registro["estado"] = "Fuera del tiempo"
+
+                    # 8. Registro automático en historial
+                    guardar_historial(historial, registro)
+                    print("Gestión finalizada y registrada en el historial.")
+                    continuar = False
+                case "2":
+                    # Continúa monitoreando
+                    if estado == "EXCEDIDO":
+                        print("Se ha excedido el tiempo. Se generará una nueva alerta.")
+                    # El bucle continúa
+                case _:
+                    print("Opción inválida. Seleccione 1 o 2.")
+
+        # 9. Preguntar si se desea realizar otra gestión
+        otra = input("¿Desea realizar otra gestión? (SI/NO): ").upper()
+        if otra != "SI":
+            break
+
+    # 10. Mostrar resultados finales
+    mostrar_resultados(historial)
+    print("\n=== FIN DEL EVENTO ===")
+
+# Ejecutar el programa
+if __name__ == "__main__":
+    main()
